@@ -458,6 +458,7 @@ html.noemoji .idea .ie, html.noemoji #modelBtn > span:first-child, html.noemoji 
         <button class="ghost" type="button" id="loadRetry">Reintentar</button>
         <button class="ghost" type="button" id="loadSmall">Probar el cerebro Rápido</button>
         <button class="ghost" type="button" id="loadHide">Ocultar</button>
+        <button class="ghost" type="button" id="loadServer" onclick="conectarServidor()">🖥️ Usar un Servidor Chispa</button>
       </div>
     </div>
 
@@ -619,9 +620,9 @@ html.noemoji .idea .ie, html.noemoji #modelBtn > span:first-child, html.noemoji 
 </div>
 
 <script src="config.js"></script>
-<script>if("serviceWorker" in navigator && isSecureContext && location.protocol!=="file:"){navigator.serviceWorker.addEventListener("controllerchange",()=>{try{if(!self.crossOriginIsolated&&!sessionStorage.getItem("coiR")){sessionStorage.setItem("coiR","1");location.reload();}}catch(e){}});addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(e=>console.warn("sw",e)));}window.CHISPA_WEBVER="20261108201441";function chispaCheck(){if(location.protocol==="file:")return;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(j=>{if(!j.v||j.v===window.CHISPA_WEBVER||sessionStorage.getItem("upd"+j.v))return;sessionStorage.setItem("upd"+j.v,"1");const go=()=>{(navigator.serviceWorker&&navigator.serviceWorker.getRegistration?navigator.serviceWorker.getRegistration():Promise.resolve()).then(r=>r&&r.update()).catch(()=>{}).finally(()=>location.reload());};const t=document.getElementById("text");if(!t||!t.value.trim())go();else window.chispaUpdate=go;}).catch(()=>{});}addEventListener("load",()=>setTimeout(chispaCheck,2500));document.addEventListener("visibilitychange",()=>{if(!document.hidden)chispaCheck();});setInterval(chispaCheck,600000);</script>
+<script>if("serviceWorker" in navigator && isSecureContext && location.protocol!=="file:"){navigator.serviceWorker.addEventListener("controllerchange",()=>{try{if(!self.crossOriginIsolated&&!sessionStorage.getItem("coiR")){sessionStorage.setItem("coiR","1");location.reload();}}catch(e){}});addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(e=>console.warn("sw",e)));}window.CHISPA_WEBVER="20261215131500";function chispaCheck(){if(location.protocol==="file:")return;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(j=>{if(!j.v||j.v===window.CHISPA_WEBVER||sessionStorage.getItem("upd"+j.v))return;sessionStorage.setItem("upd"+j.v,"1");const go=()=>{(navigator.serviceWorker&&navigator.serviceWorker.getRegistration?navigator.serviceWorker.getRegistration():Promise.resolve()).then(r=>r&&r.update()).catch(()=>{}).finally(()=>location.reload());};const t=document.getElementById("text");if(!t||!t.value.trim())go();else window.chispaUpdate=go;}).catch(()=>{});}addEventListener("load",()=>setTimeout(chispaCheck,2500));document.addEventListener("visibilitychange",()=>{if(!document.hidden)chispaCheck();});setInterval(chispaCheck,600000);</script>
 <script type="module">
-const CHISPA_VER = "20261108201441";
+const CHISPA_VER = "20261215131500";
 /* ===================== 👤 CUENTAS DE CHISPA ===================== */
 // Cada persona entra con su Gmail y una contraseña que se inventa PARA CHISPA.
 // Las cuentas se guardan en este ordenador (no hay servidor). La contraseña nunca se guarda:
@@ -3312,7 +3313,8 @@ function setStatus(state, text){
 function updateBrainInfo(){
   const names = {"0.5B":"Rápido","1.5B":"Normal","3B":"Muy listo","cpu":"Procesador"};
   let t;
-  if(aiState==="on" && brainKind==="cloud") t = tr("Usando Chispa Nube ☁️: piensa en internet (con Claude) y no descarga nada.");
+  if(aiState==="on" && brainKind==="servidor") t = tr("Usando el Servidor Chispa 🖥️ de {h}: el cerebro está en ese ordenador, aquí no se descarga nada.",{h:location.host});
+  else if(aiState==="on" && brainKind==="cloud") t = tr("Usando Chispa Nube ☁️: piensa en internet (con Claude) y no descarga nada.");
   else if(aiState==="on") t = brainKind==="cpu" ? tr("Funcionando con el procesador ({m}). Va más lento que con la tarjeta gráfica, pero funciona en cualquier ordenador.",{m:brainModel}) : tr("Funcionando con la tarjeta gráfica: {m}.",{m:brainModel});
   else if(aiState==="loading") t = tr("Cargando el cerebro… mira la barra de arriba.");
   else t = tr("Sin cerebro:") + " " + (brainProblem || "no se ha podido cargar.") + " Los dibujos, paisajes, chistes y cuentas funcionan igual.";
@@ -3749,6 +3751,11 @@ let stopped = false;
 async function startBrain(){
   const BASIC = " Mientras, sigo pudiendo hacer dibujos, paisajes, chistes, datos curiosos, trucos de Minecraft y cuentas.";
   const fail = (title, text, why)=>{ brainProblem = why; $("loadTitle").textContent = title; $("loadText").textContent = text+BASIC; $("loadBtns").hidden=false; setStatus("off","Sin cerebro (modo básico)"); };
+  // 🖥️ Servidor Chispa: si esta página la abre el "Servidor Chispa.bat" de un ordenador, piensa con ese cerebro
+  if(await hayServidor()){
+    engine = serverEngine(""); brainKind = "servidor"; brainModel = "Servidor Chispa 🖥️ (" + location.host + ")";
+    $("load").hidden = true; setStatus("on","Lista para pensar (Servidor Chispa 🖥️)"); return;
+  }
   // ☁️ Chispa Nube: en la versión web (dentro de Claude) piensa en la nube y no descarga nada
   if(window.claude && typeof window.claude.use === "function" && store.get("cloudOff", false) !== true){
     $("loadTitle").textContent = "Conectando con Chispa Nube ☁️…"; $("loadText").textContent = "En la versión web, Chispa piensa en la nube: no hace falta descargar nada.";
@@ -6246,6 +6253,67 @@ async function tryCloud(){
   if(!window.claude || typeof window.claude.use !== "function") return null;
   try{ return await window.claude.use("sample"); }catch(e){ return null; }
 }
+/* ===================== 🖥️ SERVIDOR CHISPA (el cerebro en un ordenador de casa) ===================== */
+async function hayServidor(){
+  if(location.protocol !== "http:") return false;          // en GitHub (https) no: el navegador no deja mezclar
+  try{
+    const c = new AbortController(), t = setTimeout(()=>c.abort(), 3000);
+    const r = await fetch("/health", {cache:"no-store", signal:c.signal}); clearTimeout(t);
+    if(r.status === 503){ $("loadTitle").textContent = "El Servidor Chispa está despertando el cerebro…"; return true; }   // aún cargando: ya contestará
+    if(!r.ok) return false; const j = await r.json().catch(()=>({})); return j.status === "ok" || !j.status;
+  }catch(e){ return false; }
+}
+function serverEngine(base){
+  let ctrl = null;
+  const body = (o, stream)=>JSON.stringify({messages:o.messages, stream, temperature:o.temperature ?? .6, top_p:o.top_p ?? .85,
+    max_tokens:Math.min(o.max_tokens || 400, 700), frequency_penalty:o.frequency_penalty || 0, presence_penalty:o.presence_penalty || 0, cache_prompt:true});
+  const pedir = async (o, stream)=>{
+    for(let i = 0; i < 40; i++){        // si el servidor está ocupado con otra persona o aún cargando, espera un poco
+      const r = await fetch(base + "/v1/chat/completions", {method:"POST", headers:{"Content-Type":"application/json"}, body:body(o, stream), signal:ctrl.signal});
+      if(r.ok) return r;
+      if(r.status === 503){ await new Promise(w=>setTimeout(w, 1500)); continue; }
+      throw new Error("El Servidor Chispa ha contestado con un error " + r.status);
+    }
+    throw new Error("El Servidor Chispa está muy ocupado");
+  };
+  return {
+    servidor:true,
+    chat:{completions:{create: async (o)=>{
+      ctrl = new AbortController();
+      if(!o.stream){
+        try{ const j = await (await pedir(o, false)).json(); return {choices:[{message:{content:(j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ""}}]}; }
+        catch(e){ if(ctrl.signal.aborted) return {choices:[{message:{content:""}}]}; throw e; }
+      }
+      const r = await pedir(o, true), signal = ctrl.signal;
+      return (async function*(){
+        const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+        try{
+          for(;;){
+            const {done, value} = await rd.read(); if(done) break;
+            buf += dec.decode(value, {stream:true});
+            let k;
+            while((k = buf.indexOf("\n")) >= 0){
+              const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1);
+              if(!line.startsWith("data:")) continue;
+              const d = line.slice(5).trim(); if(d === "[DONE]") return;
+              try{ const c = JSON.parse(d).choices?.[0]?.delta?.content; if(c) yield {choices:[{delta:{content:c}}]}; }catch(e){}
+            }
+          }
+        }catch(e){ if(!signal.aborted) throw e; }
+      })();
+    }}},
+    interruptGenerate(){ try{ ctrl && ctrl.abort(); }catch(e){} },
+    async resetChat(){},
+  };
+}
+function conectarServidor(){
+  const prev = store.get("servidorIP", "");
+  const ip = (prompt(tr("Escribe la IP del ordenador que tiene abierto el «Servidor Chispa» (sale en su ventana negra, por ejemplo 192.168.1.40):"), prev) || "").trim();
+  if(!ip) return;
+  store.set("servidorIP", ip);
+  location.href = "http://" + ip.replace(/^https?:\/\//, "").replace(/\/.*$/, "") + (/:\d+$/.test(ip) ? "" : ":8080") + "/";
+}
+
 function cloudEngine(sample){
   let ctrl = null;
   const toInput = messages => {
@@ -6288,6 +6356,9 @@ function cloudEngine(sample){
 const CHISPA_WEB = "https://claude.ai/artifact/Kfx3zEUcLNNfrqJNEyjiyg";
 function renderCloudBox(){
   const box = $("cloudBox"); if(!box) return; box.innerHTML = "";
+  if(brainKind==="servidor") box.append(el("p",{class:"hint",text:"🖥️ " + tr("Estás usando el Servidor Chispa de {h}: el cerebro está en ese ordenador y no se descarga nada.",{h:location.host})}));
+  else box.append(el("p",{class:"hint",text:"🖥️ " + tr("Servidor Chispa: si un ordenador de tu casa tiene abierto «Servidor Chispa.bat», puedes usar su cerebro sin descargar nada.")}),
+    el("div",{class:"row-btns"}, el("button",{class:"btn2",type:"button",text:"🖥️ " + tr("Conectar a un Servidor Chispa"),onclick:conectarServidor})));
   const inClaude = !!(window.claude && typeof window.claude.use === "function");
   if(brainKind==="cloud"){
     box.append(el("p",{class:"hint",text:"☁️ " + tr("Estás usando Chispa Nube: piensa en internet con Claude, sin descargar nada.")}),
